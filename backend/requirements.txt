@@ -1,0 +1,14 @@
+anthropic
+fastapi
+google-genai
+httpx
+hypothesis
+langchain-mcp-adapters
+langgraph
+mcp
+pydantic
+pytest
+pytest-cov
+python-dotenv
+radon
+uvicorn
