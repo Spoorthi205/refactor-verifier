@@ -47,3 +47,16 @@ def test_baseline_with_broken_code_is_caught_by_oracle(tmp_path, monkeypatch):
     run = get_run(run_id, db)
     assert run["verdict"] == "unverified" and run["oracle"]["behavior_preserved"] is False
 
+
+def test_run_batch_accepts_sample_and_mode(tmp_path, monkeypatch):
+    import run_batch
+    from app import config
+
+    _fake(monkeypatch, GOOD)
+    db = tmp_path / "batch.db"
+    monkeypatch.setattr(config, "DB_PATH", db)
+    run_batch.main([NAME, "--mode", "verify_only"])
+    run = get_run(1, db)
+    assert run["sample"] == NAME and run["mode"] == "verify_only"
+    assert run["verdict"] == "accepted" and run["metrics"] is not None and run["oracle"]["behavior_preserved"] is True
+

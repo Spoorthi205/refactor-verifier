@@ -26,8 +26,9 @@ def _shape(value):
 def _call(module, name, args):
     """Call one function on a private copy of the inputs; capture result, mutated inputs or error type."""
     args = copy.deepcopy(args)
+    fn = getattr(module, name)  # keep outside try so a missing/renamed function always fails
     try:
-        result = getattr(module, name)(*args)
+        result = fn(*args)
     except Exception as error:  # compare the exception TYPE only, not its message
         return ("raised", type(error).__name__)
     return ("returned", result, args)  # args is included so input mutation is detected

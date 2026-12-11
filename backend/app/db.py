@@ -1,6 +1,7 @@
 """SQLite storage for runs and their attempts (standard library only)."""
 import json
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -42,7 +43,7 @@ UPDATABLE = set(NEW_COLUMNS["runs"]) | {"verdict", "attempts", "input_tokens", "
 
 
 @contextmanager
-def _connect(db_path: Path):
+def _connect(db_path: Path) -> Iterator[sqlite3.Connection]:
     """Open a connection, commit on success, and always close it (Windows cannot delete open files)."""
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row

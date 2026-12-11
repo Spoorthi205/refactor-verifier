@@ -1,9 +1,12 @@
+import sys
+
 import pytest
 
-from app import config, tool_gateway
+from app import config, mcp_client, tool_gateway
 from app.layers import verify_candidate
 from app.mcp_client import call_tool
-from app.samples import load_sample, load_spec
+from app.samples import load_sample
+from app.spec import load_spec
 
 CODE = "def add(a, b):\n    return a + b\n"
 TESTS = "from solution import add\n\ndef test_add():\n    assert add(1, 2) == 3\n"
@@ -57,3 +60,20 @@ def test_mcp_and_direct_paths_give_identical_results(monkeypatch):
     assert direct == via_mcp
     assert direct_full == mcp_full
     assert direct["pass"]["status"] == "passed" and direct_full["passed"] is False  # not trivially equal
+
+
+def test_crashed_and_slow_mcp_server_return_clear_errors(monkeypatch):
+    bad = {**mcp_client.SERVERS, "broken": {"command": sys.executable, "args": ["-c", "import sys; sys.exit(1)"],
+                                            "cwd": str(mcp_client.BACKEND_DIR), "transport": "stdio"}}
+    monkeypatch.setattr(mcp_client, "SERVERS", bad)
+    crashed = call_tool("broken", "anything", {}, timeout=5)
+    assert crashed["status"] == "error" and crashed["error"]
+
+    async def hang(server, tool, arguments):
+        import asyncio
+        await asyncio.sleep(5)
+        return {}
+
+    monkeypatch.setattr(mcp_client, "_call", hang)
+    slow = call_tool("quality", "analyze_code", {"code": CODE}, timeout=0.05)
+    assert slow["status"] == "error" and "TimeoutError" in slow["error"]

@@ -20,9 +20,11 @@ LAYERS_BY_MODE = {
 }
 
 SUPPLEMENTARY_SYSTEM_PROMPT = (
-    "You write pytest tests. Given a Python module, write extra tests that check its CURRENT behaviour, "
-    "including edge cases (empty input, None, negative numbers, exceptions). Import with "
-    "`from solution import ...`. Reply with ONE ```python code block and nothing else."
+    "You write pytest tests. Given a Python module, write extra tests that check its CURRENT behaviour "
+    "on valid input types, including edge cases (empty input, negative numbers, None if the code explicitly "
+    "handles None, and exceptions the code explicitly raises). Do NOT write pytest.raises(TypeError) tests "
+    "for passing wrong argument types. Import with `from solution import ...`. Reply with ONE ```python code "
+    "block and nothing else."
 )
 
 
@@ -47,9 +49,27 @@ def provided_tests_layer(original: str, candidate: str, tests: str, spec: dict) 
 def _keep_tests(source: str, keep: set[str]) -> str:
     """Rebuild a test file with only the named test functions (helpers and imports stay)."""
     tree = ast.parse(source)
-    tree.body = [n for n in tree.body
-                 if not (isinstance(n, ast.FunctionDef) and n.name.startswith("test") and n.name not in keep)]
+    body = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+            if node.name in keep:
+                body.append(node)
+        elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+            node.body = [
+                m for m in node.body
+                if not (isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.name.startswith("test") and m.name not in keep)
+            ]
+            if any(isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef)) and m.name.startswith("test") for m in node.body):
+                body.append(node)
+        else:
+            body.append(node)
+    tree.body = body
     return ast.unparse(tree)
+
+
+def _base_name(nodeid: str) -> str:
+    """Strip file prefix and parametrize suffix (e.g. test_x[1] -> test_x)."""
+    return nodeid.split("::")[-1].split("[")[0]
 
 
 def _generate_supplementary(original: str, spec: dict) -> str | None:
@@ -65,8 +85,12 @@ def _generate_supplementary(original: str, spec: dict) -> str | None:
         return None
     # The original is the ground truth: a test that fails on it is a wrong test, not a wrong candidate.
     run = run_tests(original, source, TEST_TIMEOUT_SECONDS)
-    # Parametrized names look like test_x[1]; keep the base name.
-    survivors = list(dict.fromkeys(n.split("::")[-1].split("[")[0] for n in run["passed_names"]))[:MAX_SUPPLEMENTARY]
+    # Drop the entire function if ANY parametrized case failed on the original.
+    failed_bases = {_base_name(line.split()[1]) for line in run["failures"] if len(line.split()) > 1}
+    survivors = [
+        name for name in dict.fromkeys(_base_name(n) for n in run["passed_names"])
+        if name not in failed_bases
+    ][:MAX_SUPPLEMENTARY]
     return _keep_tests(source, set(survivors)) if survivors else None
 
 

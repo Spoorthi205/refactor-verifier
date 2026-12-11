@@ -1,0 +1,62 @@
+{
+  "generated_at": "2026-12-08T06:32:38Z",
+  "dataset_size": 32,
+  "setups": [
+    {
+      "setup": "baseline",
+      "label": "Baseline (no checks)",
+      "runs": 96,
+      "behavior_preserved_rate": 0.8958,
+      "ci_low": 0.8188,
+      "ci_high": 0.9424,
+      "avg_complexity_drop": 1.0938,
+      "avg_attempts": 1.0,
+      "retry_fixed": 0,
+      "avg_seconds": 5.9116,
+      "avg_input_tokens": 207.1562,
+      "avg_output_tokens": 92.9271
+    },
+    {
+      "setup": "verify_only",
+      "label": "Provided tests, one try",
+      "runs": 96,
+      "behavior_preserved_rate": 0.8958,
+      "ci_low": 0.8188,
+      "ci_high": 0.9424,
+      "avg_complexity_drop": 1.1042,
+      "avg_attempts": 1.0,
+      "retry_fixed": 0,
+      "avg_seconds": 7.946,
+      "avg_input_tokens": 207.1562,
+      "avg_output_tokens": 92.2917
+    },
+    {
+      "setup": "verify_retry",
+      "label": "Provided tests + retries",
+      "runs": 96,
+      "behavior_preserved_rate": 0.8958,
+      "ci_low": 0.8188,
+      "ci_high": 0.9424,
+      "avg_complexity_drop": 1.125,
+      "avg_attempts": 1.0,
+      "retry_fixed": 0,
+      "avg_seconds": 10.4554,
+      "avg_input_tokens": 207.1562,
+      "avg_output_tokens": 92.3125
+    },
+    {
+      "setup": "full",
+      "label": "Full verification",
+      "runs": 96,
+      "behavior_preserved_rate": 1.0,
+      "ci_low": 0.9615,
+      "ci_high": 1.0,
+      "avg_complexity_drop": 1.0938,
+      "avg_attempts": 1.4688,
+      "retry_fixed": 4,
+      "avg_seconds": 28.4309,
+      "avg_input_tokens": 567.4375,
+      "avg_output_tokens": 562.2188
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import time
 from typing import Annotated, Callable, TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 
 from app.config import MAX_ATTEMPTS
 from app.layers import FAILING, verify_candidate
@@ -67,7 +68,7 @@ def route_after_verify(state: State) -> str:
     return END if state.get("verdict") else "generate"
 
 
-def build_graph():
+def build_graph() -> CompiledStateGraph:
     """Wire the nodes together and compile."""
     graph = StateGraph(State)
     graph.add_node("generate", generate_node)

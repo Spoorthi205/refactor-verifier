@@ -98,3 +98,27 @@ def test_unknown_mode_rejected():
     import pytest
     with pytest.raises(ValueError):
         verify_candidate(ORIGINAL, REFACTORED, TESTS, {}, "nope")
+
+
+def test_supplementary_drops_parametrized_test_if_any_case_fails_on_original(monkeypatch):
+    from app import layers
+    orig = "def is_adult(age, has_id):\n    if age >= 18:\n        if has_id:\n            return True\n    return False\n"
+    cand = "def is_adult(age, has_id):\n    return age >= 18 and bool(has_id)\n"
+    llm_text = (
+        "```python\nimport pytest\nfrom solution import is_adult\n\n"
+        "@pytest.mark.parametrize('age,has_id', [('18', True), (18, None)])\n"
+        "def test_type_errors(age, has_id):\n    with pytest.raises(TypeError):\n        is_adult(age, has_id)\n\n"
+        "def test_ok():\n    assert is_adult(20, True) is True\n```"
+    )
+    monkeypatch.setattr(layers, "generate", lambda s, u: {"text": llm_text, "input_tokens": 1, "output_tokens": 1})
+    spec = {}
+    res = layers.supplementary_tests_layer(orig, cand, "", spec)
+    assert res["status"] == "passed"
+    assert "test_type_errors" not in spec["supplementary_tests"] and "test_ok" in spec["supplementary_tests"]
+
+
+def test_differential_fails_when_function_missing():
+    from app.layers import differential_layer
+    spec = load_spec("s01_word_count")
+    wrong_fn = "def is_adult(age, has_id):\n    return age >= 18 and bool(has_id)\n"
+    assert differential_layer(wrong_fn, wrong_fn, "", spec)["status"] == "failed"

@@ -16,6 +16,7 @@ const MODES = [
 export default function RefactorScreen() {
   const samples = useApi(() => api.listSamples(), 'samples');
   const [sampleName, setSampleName] = useState('');
+  const [loadedSample, setLoadedSample] = useState(null);
   const [code, setCode] = useState('');
   const [tests, setTests] = useState('');
   const [mode, setMode] = useState('full');
@@ -24,16 +25,37 @@ export default function RefactorScreen() {
   const [formError, setFormError] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  const norm = (text) => text.replaceAll('\r\n', '\n');
+
   async function chooseSample(name) {
     setSampleName(name);
     setFormError(null);
-    if (!name) return;
+    if (!name) {
+      setLoadedSample(null);
+      return;
+    }
     try {
       const sample = await api.getSample(name);
+      setLoadedSample({ name, code: norm(sample.code), tests: norm(sample.tests) });
       setCode(sample.code);
       setTests(sample.tests);
     } catch (error) {
       setFormError(error);
+    }
+  }
+
+  function handleCodeChange(nextCode) {
+    setCode(nextCode);
+    // Editing away from a loaded sample turns it into custom code so the old sample's oracle/spec aren't misused.
+    if (sampleName && loadedSample && norm(nextCode) !== loadedSample.code) {
+      setSampleName('');
+    }
+  }
+
+  function handleTestsChange(nextTests) {
+    setTests(nextTests);
+    if (sampleName && loadedSample && norm(nextTests) !== loadedSample.tests) {
+      setSampleName('');
     }
   }
 
@@ -96,11 +118,11 @@ export default function RefactorScreen() {
       <div className="editors">
         <div>
           <h3>Code to refactor (solution.py)</h3>
-          <CodeEditor value={code} onChange={setCode} />
+          <CodeEditor value={code} onChange={handleCodeChange} />
         </div>
         <div>
           <h3>Tests (test_solution.py)</h3>
-          <CodeEditor value={tests} onChange={setTests} />
+          <CodeEditor value={tests} onChange={handleTestsChange} />
         </div>
       </div>
 

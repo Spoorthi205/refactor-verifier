@@ -11,7 +11,16 @@ from app.config import DB_PATH, EVALUATION_DIR, FRONTEND_DIST, MODEL_NAME
 from app.db import create_run, get_run, init_db, list_runs
 from app.pipeline import execute_run
 from app.samples import list_samples, load_sample, load_spec
-from app.schemas import RefactorRequest
+from app.schemas import (
+    EvaluationResponse,
+    HealthResponse,
+    RefactorAcceptedResponse,
+    RefactorRequest,
+    RunListResponse,
+    RunResponse,
+    SampleDetailResponse,
+    SamplesResponse,
+)
 
 METRIC_KEYS = {"complexity": "complexity_total", "complexity_max": "complexity_max",
                "maintainability": "maintainability", "lines": "lines"}
@@ -75,22 +84,22 @@ def create_app(db_path: Path = DB_PATH, dist_dir: Path = FRONTEND_DIST, eval_dir
         parts = [f"{'.'.join(str(p) for p in e['loc'][1:])}: {e['msg']}" for e in error.errors()]
         return JSONResponse(status_code=422, content={"detail": "; ".join(parts)})
 
-    @app.get("/api/health")
+    @app.get("/api/health", response_model=HealthResponse)
     def health() -> dict:
         return {"status": "ok", "model": MODEL_NAME}
 
-    @app.get("/api/samples")
+    @app.get("/api/samples", response_model=SamplesResponse)
     def samples() -> dict:
         return {"items": list_samples()}
 
-    @app.get("/api/samples/{name}")
+    @app.get("/api/samples/{name}", response_model=SampleDetailResponse)
     def sample(name: str) -> dict:
         if name not in list_samples():  # checking against the list also blocks path tricks like ../
             raise HTTPException(status_code=404, detail=f"unknown sample: {name}")
         code, tests = load_sample(name)
         return {"name": name, "code": code, "tests": tests}
 
-    @app.post("/api/refactor", status_code=202)
+    @app.post("/api/refactor", status_code=202, response_model=RefactorAcceptedResponse)
     def refactor(request: RefactorRequest, background: BackgroundTasks) -> dict:
         if request.sample is not None and request.sample not in list_samples():
             raise HTTPException(status_code=400, detail=f"unknown sample: {request.sample}")
@@ -101,19 +110,19 @@ def create_app(db_path: Path = DB_PATH, dist_dir: Path = FRONTEND_DIST, eval_dir
                             request.max_attempts, spec, db_path)
         return {"run_id": run_id}
 
-    @app.get("/api/runs")
+    @app.get("/api/runs", response_model=RunListResponse)
     def runs(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)) -> dict:
         total, rows = list_runs(limit, offset, db_path)
         return {"total": total, "items": [_summary_view(r) for r in rows]}
 
-    @app.get("/api/runs/{run_id}")
+    @app.get("/api/runs/{run_id}", response_model=RunResponse)
     def run(run_id: int) -> dict:
         found = get_run(run_id, db_path)
         if found is None:
             raise HTTPException(status_code=404, detail=f"run {run_id} not found")
         return _run_view(found)
 
-    @app.get("/api/evaluation")
+    @app.get("/api/evaluation", response_model=EvaluationResponse)
     def evaluation() -> dict:
         files = sorted(eval_dir.glob("summary_*.json")) if eval_dir.exists() else []
         if not files:
@@ -124,3 +133,7 @@ def create_app(db_path: Path = DB_PATH, dist_dir: Path = FRONTEND_DIST, eval_dir
     if dist_dir.exists():
         app.mount("/", StaticFiles(directory=dist_dir, html=True), name="frontend")
     return app
+
+
+# Module-level app so `uvicorn app.main:app --reload --port 8000` works directly.
+app = create_app()
